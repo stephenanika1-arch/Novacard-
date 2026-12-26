@@ -1,0 +1,527 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NOVACARD — Your Card Store</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root {
+  --brand:#0b5fff;
+  --dark:#101827;
+  --bg:#f5f7fb;
+  --muted:#64748b;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  font-family:system-ui,-apple-system,Segoe UI,sans-serif;
+  background:var(--bg);
+  color:#111827;
+}
+button,input {font:inherit}
+button {cursor:pointer}
+.hidden {display:none!important}
+header {
+  background:var(--dark);
+  color:white;
+  padding:17px 20px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+}
+.logo {font-size:23px;font-weight:900;letter-spacing:1px}
+nav {display:flex;gap:8px;flex-wrap:wrap}
+nav button {
+  border:1px solid #526075;
+  background:transparent;
+  color:white;
+  border-radius:8px;
+  padding:9px 12px;
+}
+nav button.active {background:var(--brand);border-color:var(--brand)}
+.wrap {max-width:1050px;margin:35px auto;padding:0 16px}
+.auth {
+  max-width:440px;
+  margin:65px auto;
+  background:white;
+  padding:28px;
+  border-radius:18px;
+  box-shadow:0 12px 40px #00000010;
+}
+h1,h2 {margin-top:0}
+.muted {color:var(--muted)}
+input {
+  width:100%;
+  padding:13px;
+  margin:8px 0 17px;
+  border:1px solid #d7dce5;
+  border-radius:9px;
+  outline:none;
+}
+input:focus {border-color:var(--brand)}
+.primary {
+  background:var(--brand);
+  color:white;
+  border:0;
+  border-radius:9px;
+  padding:13px 17px;
+  font-weight:700;
+}
+.full {width:100%}
+.link {
+  color:var(--brand);
+  border:0;
+  background:none;
+  font-weight:700;
+  padding:8px;
+}
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr));
+  gap:18px;
+}
+.card {
+  background:white;
+  border:1px solid #e5e7eb;
+  border-radius:16px;
+  padding:23px;
+  box-shadow:0 7px 25px #00000008;
+}
+.price {font-size:34px;font-weight:850;margin:12px 0}
+.card ul {color:var(--muted);padding-left:20px;line-height:1.9}
+.hero {
+  background:linear-gradient(130deg,#101827,#1647a0);
+  color:white;
+  padding:35px 25px;
+  border-radius:18px;
+  margin-bottom:25px;
+}
+.hero p {color:#dbeafe}
+.badge {
+  display:inline-block;
+  padding:5px 10px;
+  background:#eaf1ff;
+  color:#174bb4;
+  border-radius:30px;
+  font-size:12px;
+  font-weight:700;
+}
+.order {
+  background:white;
+  border:1px solid #e5e7eb;
+  border-radius:12px;
+  padding:17px;
+  margin-bottom:12px;
+}
+footer {text-align:center;color:var(--muted);padding:35px 10px}
+#message {margin-top:12px;color:#c0392b;font-size:14px}
+@media(max-width:520px) {
+  header {align-items:flex-start;flex-direction:column}
+  nav {width:100%}
+  nav button {flex:1}
+  .wrap {margin-top:20px}
+  .auth {margin:35px auto;padding:22px}
+}
+</style>
+</head>
+<body>
+
+<!-- AUTHENTICATION: this is the only page visitors see first -->
+<section id="authScreen" class="auth">
+  <h1 style="text-align:center">NOVACARD</h1>
+  <p class="muted" style="text-align:center">
+    Create an account to access our card plans.
+  </p>
+
+  <div id="registerFields">
+    <label>Gmail address</label>
+    <input id="email" type="email" placeholder="yourname@gmail.com"
+      autocomplete="email">
+
+    <label>Password</label>
+    <input id="password" type="password" placeholder="At least 8 characters"
+      autocomplete="new-password">
+
+    <button class="primary full" id="registerBtn">
+      CREATE ACCOUNT
+    </button>
+    <p style="text-align:center">
+      Already registered?
+      <button class="link" id="showLogin">Login</button>
+    </p>
+  </div>
+
+  <div id="loginFields" class="hidden">
+    <label>Gmail address</label>
+    <input id="loginEmail" type="email" placeholder="yourname@gmail.com"
+      autocomplete="email">
+
+    <label>Password</label>
+    <input id="loginPassword" type="password" placeholder="Your password"
+      autocomplete="current-password">
+
+    <button class="primary full" id="loginBtn">LOGIN</button>
+    <p style="text-align:center">
+      New customer?
+      <button class="link" id="showRegister">Create account</button>
+    </p>
+  </div>
+  <p id="message" role="status"></p>
+</section>
+
+<!-- EVERYTHING BELOW IS HIDDEN UNTIL LOGIN -->
+<div id="site" class="hidden">
+<header>
+  <div class="logo">NOVACARD</div>
+  <nav>
+    <button class="active" data-page="home">Home</button>
+    <button data-page="plans">Plans</button>
+    <button data-page="orders">My Orders</button>
+    <button id="logoutBtn">Logout</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section id="homePage">
+    <div class="hero">
+      <span class="badge">WELCOME TO NOVACARD</span>
+      <h1>Your cards. Your choice.</h1>
+      <p>Choose your plan and place your order securely.</p>
+      <button class="primary" data-go="plans">EXPLORE PLANS</button>
+    </div>
+    <h2>Our services</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>Basic</h3>
+        <p class="muted">Simple access to get started.</p>
+        <button class="primary" data-go="plans">View plan</button>
+      </div>
+      <div class="card">
+        <h3>Plus</h3>
+        <p class="muted">Extra benefits and priority support.</p>
+        <button class="primary" data-go="plans">View plan</button>
+      </div>
+      <div class="card">
+        <h3>Premium</h3>
+        <p class="muted">Premium access and early features.</p>
+        <button class="primary" data-go="plans">View plan</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="plansPage" class="hidden">
+    <h1>Choose your plan</h1>
+    <p class="muted">Select a plan to create your order.</p>
+    <div class="grid">
+      <div class="card">
+        <span class="badge">BASIC</span>
+        <div class="price">$25</div>
+        <ul><li>Basic access</li><li>Email support</li></ul>
+        <button class="primary full" data-order="Basic">
+          BUY BASIC — $25
+        </button>
+      </div>
+      <div class="card">
+        <span class="badge">PLUS</span>
+        <div class="price">$30</div>
+        <ul><li>Plus access</li><li>Priority support</li></ul>
+        <button class="primary full" data-order="Plus">
+          BUY PLUS — $30
+        </button>
+      </div>
+      <div class="card">
+        <span class="badge">PREMIUM</span>
+        <div class="price">$50</div>
+        <ul><li>Premium access</li><li>Priority support</li><li>Early features</li></ul>
+        <button class="primary full" data-order="Premium">
+          BUY PREMIUM — $50
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section id="ordersPage" class="hidden">
+    <h1>My Orders</h1>
+    <p class="muted">Your order history and payment status.</p>
+    <div id="orderList">Loading orders...</div>
+    <button class="primary" id="refreshOrders">Refresh orders</button>
+  </section>
+</main>
+
+<footer>
+  NOVACARD · Secure customer account
+</footer>
+</div>
+
+<script>
+// 1. ADD YOUR SUPABASE PROJECT DETAILS HERE
+const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
+const SUPABASE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+// 2. ADD YOUR REAL STRIPE PAYMENT LINKS HERE
+const CHECKOUT_LINKS = {
+  Basic: "https://buy.stripe.com/REPLACE_BASIC_25",
+  Plus: "https://buy.stripe.com/REPLACE_PLUS_30",
+  Premium: "https://buy.stripe.com/REPLACE_PREMIUM_50"
+};
+
+const PRICES = {
+  Basic: 25,
+  Plus: 30,
+  Premium: 50
+};
+
+const $ = id => document.getElementById(id);
+let currentUser = null;
+
+function message(text, error = true) {
+  $("message").textContent = text;
+  $("message").style.color = error ? "#c0392b" : "#16803c";
+}
+
+function showPage(page) {
+  ["home","plans","orders"].forEach(name => {
+    $(name + "Page").classList.toggle("hidden", name !== page);
+  });
+
+  document.querySelectorAll("nav [data-page]").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.page === page);
+  });
+
+  if (page === "orders") loadOrders();
+}
+
+function openSite(user) {
+  currentUser = user;
+  $("authScreen").classList.add("hidden");
+  $("site").classList.remove("hidden");
+  showPage("home");
+}
+
+function closeSite() {
+  currentUser = null;
+  $("site").classList.add("hidden");
+  $("authScreen").classList.remove("hidden");
+}
+
+// Switch registration/login
+$("showLogin").onclick = () => {
+  $("registerFields").classList.add("hidden");
+  $("loginFields").classList.remove("hidden");
+  message("");
+};
+
+$("showRegister").onclick = () => {
+  $("loginFields").classList.add("hidden");
+  $("registerFields").classList.remove("hidden");
+  message("");
+};
+
+// Registration
+$("registerBtn").onclick = async () => {
+  const email = $("email").value.trim().toLowerCase();
+  const password = $("password").value;
+
+  if (!/^[^\s@]+@gmail\.com$/i.test(email)) {
+    return message("Please enter a valid Gmail address.");
+  }
+
+  if (password.length < 8) {
+    return message("Password must be at least 8 characters.");
+  }
+
+  $("registerBtn").disabled = true;
+  message("Creating your account...", false);
+
+  try {
+    const {data,error} = await db.auth.signUp({
+      email,
+      password
+    });
+
+    if (error) throw error;
+
+    if (data.session) {
+      openSite(data.user);
+    } else {
+      message("Account created! Check your Gmail to confirm your email, then log in.", false);
+      $("registerFields").classList.add("hidden");
+      $("loginFields").classList.remove("hidden");
+    }
+  } catch (e) {
+    message(e.message);
+  } finally {
+    $("registerBtn").disabled = false;
+  }
+};
+
+// Login
+$("loginBtn").onclick = async () => {
+  const email = $("loginEmail").value.trim().toLowerCase();
+  const password = $("loginPassword").value;
+
+  if (!email.endsWith("@gmail.com")) {
+    return message("Please use your registered Gmail address.");
+  }
+
+  $("loginBtn").disabled = true;
+  message("Logging in...", false);
+
+  try {
+    const {data,error} = await db.auth.signInWithPassword({
+      email,password
+    });
+    if (error) throw error;
+    openSite(data.user);
+  } catch (e) {
+    message(e.message);
+  } finally {
+    $("loginBtn").disabled = false;
+  }
+};
+
+// Navigation
+document.querySelectorAll("[data-page]").forEach(btn => {
+  btn.onclick = () => showPage(btn.dataset.page);
+});
+
+document.querySelectorAll("[data-go]").forEach(btn => {
+  btn.onclick = () => showPage(btn.dataset.go);
+});
+
+// Place order
+document.querySelectorAll("[data-order]").forEach(btn => {
+  btn.onclick = async () => {
+    if (!currentUser) return closeSite();
+
+    const plan = btn.dataset.order;
+    const amount = PRICES[plan];
+    const checkout = CHECKOUT_LINKS[plan];
+
+    if (!checkout || checkout.includes("REPLACE_")) {
+      alert("This plan's real Stripe checkout link has not been configured yet.");
+      return;
+    }
+
+    if (!confirm(`Place your ${plan} order for $${amount}?`)) return;
+
+    btn.disabled = true;
+    btn.textContent = "Creating order...";
+
+    try {
+      const {data,error} = await db
+        .from("orders")
+        .insert({
+          user_id: currentUser.id,
+          plan,
+          amount,
+          status: "Pending"
+        })
+        .select()
+        .single();
+
+      if (error) throw error;
+
+      // Redirect to the configured Stripe checkout.
+      window.location.href = checkout;
+    } catch (e) {
+      alert("Could not create your order: " + e.message);
+      btn.disabled = false;
+      btn.textContent = `BUY ${plan.toUpperCase()} — $${amount}`;
+    }
+  };
+});
+
+// Load customer's orders
+async function loadOrders() {
+  if (!currentUser) return;
+
+  $("orderList").textContent = "Loading orders...";
+
+  const {data,error} = await db
+    .from("orders")
+    .select("id,plan,amount,status,created_at")
+    .eq("user_id",currentUser.id)
+    .order("created_at",{ascending:false});
+
+  if (error) {
+    $("orderList").textContent = "Could not load orders: " + error.message;
+    return;
+  }
+
+  if (!data.length) {
+    $("orderList").innerHTML =
+      '<div class="card">You have not placed any orders yet.</div>';
+    return;
+  }
+
+  $("orderList").innerHTML = "";
+
+  data.forEach(order => {
+    const item = document.createElement("div");
+    item.className = "order";
+
+    const title = document.createElement("h3");
+    title.textContent = order.plan + " Plan";
+
+    const amount = document.createElement("p");
+    amount.textContent = "Amount: $" + order.amount;
+
+    const status = document.createElement("p");
+    status.textContent = "Status: " + order.status;
+
+    const date = document.createElement("small");
+    date.className = "muted";
+    date.textContent = new Date(order.created_at).toLocaleString();
+
+    item.append(title,amount,status,date);
+    $("orderList").appendChild(item);
+  });
+}
+
+$("refreshOrders").onclick = loadOrders;
+
+// Logout
+$("logoutBtn").onclick = async () => {
+  const {error} = await db.auth.signOut();
+  if (error) return alert(error.message);
+  closeSite();
+};
+
+// Restore a valid session on reload
+async function start() {
+  if (SUPABASE_URL.startsWith("YOUR_") ||
+      SUPABASE_KEY.startsWith("YOUR_")) {
+    message("Add your Supabase URL and publishable key to activate the website.");
+    return;
+  }
+
+  const {data,error} = await db.auth.getSession();
+
+  if (error) {
+    message(error.message);
+    return;
+  }
+
+  if (data.session) {
+    openSite(data.session.user);
+  }
+
+  db.auth.onAuthStateChange((event,session) => {
+    if (session) openSite(session.user);
+    else if (event === "SIGNED_OUT") closeSite();
+  });
+}
+
+start();
+</script>
+</body>
+</html>
