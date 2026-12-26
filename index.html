@@ -360,7 +360,7 @@ $("registerBtn").onclick = async () => {
     if (data.session) {
       openSite(data.user);
     } else {
-      message("Account created! Check your Gmail to confirm your email, then log in.", false);
+      message("Your account has been created. You can now log in.", false);
       $("registerFields").classList.add("hidden");
       $("loginFields").classList.remove("hidden");
     }
