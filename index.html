@@ -180,6 +180,7 @@ footer {text-align:center;color:var(--muted);padding:35px 10px}
     <button class="active" data-page="home">Home</button>
     <button data-page="plans">Plans</button>
     <button data-page="orders">My Orders</button>
+    <button data-page="admin" id="adminNav" class="hidden">Admin</button>
     <button id="logoutBtn">Logout</button>
   </nav>
 </header>
@@ -249,6 +250,14 @@ footer {text-align:center;color:var(--muted);padding:35px 10px}
     <div id="orderList">Loading orders...</div>
     <button class="primary" id="refreshOrders">Refresh orders</button>
   </section>
+
+  <section id="adminPage" class="hidden">
+    <h1>Order management</h1>
+    <p class="muted">Administrator workspace. Only accounts with the server-managed app_metadata role "admin" can access these records.</p>
+    <div id="adminOrderList">Loading orders...</div>
+    <button class="primary" id="refreshAdminOrders">Refresh all orders</button>
+    <p class="muted">Payment confirmation is intentionally not available here. Only a verified payment webhook should mark an order Paid.</p>
+  </section>
 </main>
 
 <footer>
@@ -284,7 +293,7 @@ function message(text, error = true) {
 }
 
 function showPage(page) {
-  ["home","plans","orders"].forEach(name => {
+  ["home","plans","orders","admin"].forEach(name => {
     $(name + "Page").classList.toggle("hidden", name !== page);
   });
 
@@ -293,10 +302,13 @@ function showPage(page) {
   });
 
   if (page === "orders") loadOrders();
+  if (page === "admin") loadAdminOrders();
 }
 
 function openSite(user) {
   currentUser = user;
+  const isAdmin = user?.app_metadata?.role === "admin";
+  $("adminNav").classList.toggle("hidden", !isAdmin);
   $("authScreen").classList.add("hidden");
   $("site").classList.remove("hidden");
   showPage("home");
@@ -464,7 +476,72 @@ async function loadOrders() {
   });
 }
 
+
 $("refreshOrders").onclick = loadOrders;
+$("refreshAdminOrders").onclick = loadAdminOrders;
+
+// Admin data is protected by RLS; the browser role check is only for navigation.
+async function loadAdminOrders() {
+  if (!currentUser || currentUser.app_metadata?.role !== "admin") {
+    $("adminOrderList").textContent = "Administrator access required.";
+    return;
+  }
+
+  $("adminOrderList").textContent = "Loading orders...";
+  const {data,error} = await db.from("orders")
+    .select("id,user_id,plan,amount,status,created_at")
+    .order("created_at",{ascending:false});
+
+  if (error) {
+    $("adminOrderList").textContent = "Could not load orders: " + error.message;
+    return;
+  }
+  if (!data.length) {
+    $("adminOrderList").textContent = "No orders have been submitted yet.";
+    return;
+  }
+
+  const list = $("adminOrderList");
+  list.replaceChildren();
+  data.forEach(order => {
+    const item = document.createElement("div");
+    item.className = "order";
+    const title = document.createElement("h3");
+    title.textContent = order.plan + " Plan";
+    const detail = document.createElement("p");
+    detail.textContent = "Amount: $" + order.amount + " · Status: " + order.status;
+    const customer = document.createElement("small");
+    customer.className = "muted";
+    customer.textContent = "Customer ID: " + order.user_id;
+    const date = document.createElement("p");
+    date.className = "muted";
+    date.textContent = new Date(order.created_at).toLocaleString();
+    item.append(title,detail,customer,date);
+
+    if (order.status === "Pending") {
+      const cancel = document.createElement("button");
+      cancel.className = "primary";
+      cancel.textContent = "Cancel order";
+      cancel.onclick = async () => {
+        if (!confirm("Cancel this pending order?")) return;
+        cancel.disabled = true;
+        const {error:updateError} = await db.from("orders")
+          .update({status:"Cancelled"})
+          .eq("id",order.id)
+          .eq("status","Pending");
+        if (updateError) {
+          alert("Could not cancel order: " + updateError.message);
+          cancel.disabled = false;
+        } else {
+          await loadAdminOrders();
+        }
+      };
+      item.append(cancel);
+    }
+    list.append(item);
+  });
+}
+
 
 // Logout
 $("logoutBtn").onclick = async () => {
