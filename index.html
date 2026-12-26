@@ -405,7 +405,7 @@ document.querySelectorAll("[data-order]").forEach(btn => {
     btn.disabled = true;
     btn.textContent = "Submitting order...";
     try {
-      const {error} = await db.from("orders").insert({ plan, amount, status: "Pending" });
+      const {error} = await db.from("orders").insert({ user_id: currentUser.id, plan, amount, status: "Pending" });
       if (error) throw error;
       alert("Your order was recorded as Pending. Online payment is not connected yet. Do not send money until official checkout is enabled.");
       showPage("orders");
