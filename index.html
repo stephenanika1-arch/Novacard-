@@ -214,7 +214,7 @@ footer {text-align:center;color:var(--muted);padding:35px 10px}
 
   <section id="plansPage" class="hidden">
     <h1>Choose your plan</h1>
-    <p class="muted">Select a plan to create your order.</p>
+    <p class="muted">Select a plan to submit an order. Payment checkout will be enabled after the payment provider is configured.</p>
     <div class="grid">
       <div class="card">
         <span class="badge">BASIC</span>
@@ -258,20 +258,16 @@ footer {text-align:center;color:var(--muted);padding:35px 10px}
 
 <script>
 // 1. ADD YOUR SUPABASE PROJECT DETAILS HERE
-const SUPABASE_URL = "YOUR_SUPABASE_PROJECT_URL";
-const SUPABASE_KEY = "YOUR_SUPABASE_PUBLISHABLE_KEY";
+const SUPABASE_URL = "https://cusdmygwstgtwxyfxzyn.supabase.co";
+const SUPABASE_KEY = "sb_publishable_N0ANZjTxjIi0CHXX1-rBMg_XGoMZ4m4";
 
 const db = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_KEY
 );
 
-// 2. ADD YOUR REAL STRIPE PAYMENT LINKS HERE
-const CHECKOUT_LINKS = {
-  Basic: "https://buy.stripe.com/REPLACE_BASIC_25",
-  Plus: "https://buy.stripe.com/REPLACE_PLUS_30",
-  Premium: "https://buy.stripe.com/REPLACE_PREMIUM_50"
-};
+// Payment gateway will be connected after provider credentials are supplied.
+// Never mark an order Paid from the browser or a redirect.
 
 const PRICES = {
   Basic: 25,
@@ -397,49 +393,30 @@ document.querySelectorAll("[data-go]").forEach(btn => {
   btn.onclick = () => showPage(btn.dataset.go);
 });
 
-// Place order
+// Place a pending order. Payment status can only be changed by a trusted server webhook.
 document.querySelectorAll("[data-order]").forEach(btn => {
   btn.onclick = async () => {
     if (!currentUser) return closeSite();
-
     const plan = btn.dataset.order;
+    if (!Object.prototype.hasOwnProperty.call(PRICES, plan)) return;
     const amount = PRICES[plan];
-    const checkout = CHECKOUT_LINKS[plan];
-
-    if (!checkout || checkout.includes("REPLACE_")) {
-      alert("This plan's real Stripe checkout link has not been configured yet.");
-      return;
-    }
-
-    if (!confirm(`Place your ${plan} order for $${amount}?`)) return;
-
+    if (!confirm(`Submit your ${plan} order for $${amount}? Payment is not enabled yet.`)) return;
+    const originalText = btn.textContent;
     btn.disabled = true;
-    btn.textContent = "Creating order...";
-
+    btn.textContent = "Submitting order...";
     try {
-      const {data,error} = await db
-        .from("orders")
-        .insert({
-          user_id: currentUser.id,
-          plan,
-          amount,
-          status: "Pending"
-        })
-        .select()
-        .single();
-
+      const {error} = await db.from("orders").insert({ plan, amount, status: "Pending" });
       if (error) throw error;
-
-      // Redirect to the configured Stripe checkout.
-      window.location.href = checkout;
+      alert("Your order was recorded as Pending. Online payment is not connected yet. Do not send money until official checkout is enabled.");
+      showPage("orders");
     } catch (e) {
       alert("Could not create your order: " + e.message);
+    } finally {
       btn.disabled = false;
-      btn.textContent = `BUY ${plan.toUpperCase()} — $${amount}`;
+      btn.textContent = originalText;
     }
   };
 });
-
 // Load customer's orders
 async function loadOrders() {
   if (!currentUser) return;
